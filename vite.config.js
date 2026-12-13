@@ -9,7 +9,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       injectRegister: false,
       workbox: {
-        globPatterns: ['**/*.{html,js,css,svg}', 'rabat-180.png'],
+        maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
+        globPatterns: ['**/*.{html,js,css,svg,pmtiles}', 'rabat-180.png'],
         skipWaiting: true,
         clientsClaim: true,
       },
@@ -33,6 +34,7 @@ export default defineConfig({
   
   server: {
     open: true,
+    proxy: { '/api/couch': { target: 'https://rabat.jcbuisson.dev', changeOrigin: true } },
   },
 
 })

@@ -1,0 +1,61 @@
+server {
+    listen 80;
+    server_name rabat.jcbuisson.dev;
+    return 301 https://rabat.jcbuisson.dev$request_uri;
+}
+
+server {
+    listen 443 ssl;
+    server_name rabat.jcbuisson.dev;
+    ssl_certificate /etc/letsencrypt/live/rabat.jcbuisson.dev/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/rabat.jcbuisson.dev/privkey.pem;
+    include /etc/letsencrypt/options-ssl-nginx.conf;
+    ssl_dhparam /etc/letsencrypt/ssl-dhparams.pem;
+
+    root /home/chris/workspaces/HOME/rabat/dist;
+    index index.html;
+    add_header X-Content-Type-Options nosniff always;
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+
+    # Forward only the headers needed for PouchDB pull replication.
+    proxy_pass_request_headers off;
+    include /etc/nginx/snippets/rabat-auth.conf;
+    proxy_set_header Accept application/json;
+    proxy_set_header Content-Type application/json;
+    proxy_hide_header Set-Cookie;
+    proxy_hide_header WWW-Authenticate;
+    proxy_buffering off;
+    proxy_read_timeout 90s;
+
+    location /api/ { return 404; }
+
+    location ~ ^/api/couch/?$ {
+        if ($request_method !~ ^(GET|HEAD)$) { return 405; }
+        default_type application/json;
+        return 200 '{}';
+    }
+
+    location ~ ^/api/couch/rabat/?$ {
+        limit_except GET { deny all; }
+        proxy_pass http://127.0.0.1:5984/rabat/$is_args$args;
+    }
+
+    location = /api/couch/rabat/_changes {
+        limit_except GET { deny all; }
+        proxy_pass http://127.0.0.1:5984/rabat/_changes;
+    }
+
+    location = /api/couch/rabat/_bulk_get {
+        limit_except POST { deny all; }
+        client_max_body_size 100k;
+        proxy_pass http://127.0.0.1:5984/rabat/_bulk_get;
+    }
+
+    location ~ ^/api/couch/rabat/([a-zA-Z0-9-][a-zA-Z0-9_-]*/[a-zA-Z0-9_.-]+\.(?i:jpe?g|png|webp))$ {
+        limit_except GET { deny all; }
+        proxy_pass http://127.0.0.1:5984/rabat/$1$is_args$args;
+    }
+}
